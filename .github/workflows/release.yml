@@ -1,8 +1,8 @@
 name: Release
 
-# Manual release only. Creates a GitHub pre-release from the selected branch.
-# Current scope: source archive of the core library + SHA256SUMS. No launcher
-# binaries exist yet, so no updater manifest or signatures are produced here.
+# Creates a DRAFT GitHub release from the selected branch. Nothing is published automatically.
+# Current scope: unsigned Windows x64 NSIS installer + source archive + SHA256SUMS.
+# No updater signatures are produced (createUpdaterArtifacts is off), so no TAURI_SIGNING_PRIVATE_KEY is needed yet.
 # Trigger 1: push that changes release/VERSION (the version is read from that file).
 # Trigger 2: manual run, available once this workflow exists on the default branch.
 on:
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version without "v", must equal package.json version (e.g. 0.1.0)'
+        description: 'Version without "v", must equal package.json version (e.g. 0.2.0)'
         required: true
         type: string
 
@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -54,51 +55,76 @@ jobs:
           if git ls-remote --exit-code --tags origin "refs/tags/v$INPUT_VERSION" >/dev/null 2>&1; then
             echo "Tag v$INPUT_VERSION already exists; bump release/VERSION" >&2; exit 1
           fi
+          echo "version=$INPUT_VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$INPUT_VERSION" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npm run check
 
-  publish:
+  windows:
     needs: verify
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    runs-on: windows-latest
+    timeout-minutes: 60
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.verify.outputs.tag }}
+      VERSION: ${{ needs.verify.outputs.version }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - name: Build source archive and checksums
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build NSIS installer (unsigned)
+        shell: bash
         run: |
           set -euo pipefail
+          npx tauri build --bundles nsis
+      - name: Collect assets and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
           mkdir -p dist-release
-          NAME="core-launcher-${TAG#v}-source.tar.gz"
-          git archive --format=tar.gz --prefix="core-launcher-${TAG#v}/" -o "dist-release/$NAME" HEAD
-          (cd dist-release && sha256sum "$NAME" > SHA256SUMS)
+          found=(src-tauri/target/release/bundle/nsis/*-setup.exe)
+          if [ "${#found[@]}" -ne 1 ]; then
+            echo "Expected exactly one installer, found ${#found[@]}" >&2; exit 1
+          fi
+          EXE="MiNdi-${VERSION}-windows-x64-setup.exe"
+          cp "${found[0]}" "dist-release/$EXE"
+          SRC="core-launcher-${VERSION}-source.tar.gz"
+          git archive --format=tar.gz --prefix="mindi-${VERSION}/" -o "dist-release/$SRC" HEAD
+          (cd dist-release && sha256sum "$EXE" "$SRC" > SHA256SUMS)
           cat dist-release/SHA256SUMS
-      - name: Create draft release with assets
+      - name: Create draft release
+        shell: bash
         run: |
           set -euo pipefail
           cat > release-notes.md <<NOTES
-          Pre-release: source archive of the core logic and tests.
+          MiNdi ${TAG} (draft). Windows x64 installer, unsigned.
 
-          This is **not** a playable launcher. No installers (DEB/AppImage/MSI) and no signed updater artifacts are included yet.
+          - The installer is not code-signed yet, so Windows SmartScreen may warn. Verify the checksum below.
+          - Automatic updates are not enabled in this release. Install new versions manually.
+          - Mindustry itself is downloaded from the official releases after you choose to play.
+          - Installs Java 17 (Eclipse Temurin, about 44 MB) on request if none is found.
 
           Verify: \`sha256sum -c SHA256SUMS\`
           NOTES
           gh release create "$TAG" dist-release/* \
             --target "$GITHUB_SHA" \
-            --title "Core Launcher $TAG (pre-release)" \
+            --title "MiNdi $TAG (draft)" \
             --notes-file release-notes.md \
             --draft
-      - name: Verify uploaded assets, then publish
+      - name: Download the draft assets back and verify checksums
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p verify && cd verify
-          gh release download "$TAG" --pattern SHA256SUMS --pattern '*-source.tar.gz'
+          gh release download "$TAG" --pattern SHA256SUMS --pattern '*-setup.exe' --pattern '*-source.tar.gz'
           sha256sum -c SHA256SUMS
-          cd ..
-          gh release edit "$TAG" --draft=false --prerelease
+          echo "Draft ${TAG} is ready. Publish it manually after checking the installer."
