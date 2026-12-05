@@ -26,7 +26,8 @@ export interface AppPaths {
 
 export interface JavaProbe {
   path: string;
-  source: 'JAVA_HOME' | 'PATH';
+  /** Where the candidate came from: MANAGED (installed by MiNdi), PROFILE, JAVA_HOME or PATH. */
+  source: string;
   major: number | null;
   rawVersion: string | null;
   error: string | null;
@@ -94,6 +95,7 @@ export const api = {
   getAppInfo: () => invoke<AppInfo>('get_app_info'),
   getPaths: () => invoke<AppPaths>('get_paths'),
   detectJava: () => invoke<JavaProbe[]>('detect_java'),
+  installJava: () => invoke<JavaProbe>('install_java'),
 
   listReleases: (channel: Channel, force = false) => invoke<ReleaseList>('list_releases', { channel, force }),
   listInstalled: () => invoke<InstalledVersion[]>('list_installed'),

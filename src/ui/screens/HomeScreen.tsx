@@ -1,6 +1,6 @@
 import { useT, useLocale } from '../i18n-context';
 import { describeError } from '../lib/errors';
-import { formatDate, formatMB, fill } from '../lib/format';
+import { formatDate, formatMB, formatSpeed, fill } from '../lib/format';
 import type { Launcher } from '../lib/useLauncher';
 
 /** Home: the latest stable Mindustry release and one action that installs it for the active profile. */
@@ -21,6 +21,7 @@ export function HomeScreen({ launcher }: { launcher: Launcher }) {
   return (
     <section className="screen" aria-labelledby="home-title">
       <h1 id="home-title">{t('nav.home')}</h1>
+      <JavaCard launcher={launcher} />
       <div className="card">
         <h2>{t('home.latest')}</h2>
         {checking && latest === null && <p className="muted">{t('status.checking')}</p>}
@@ -69,5 +70,55 @@ export function HomeScreen({ launcher }: { launcher: Launcher }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Shows whether a Java 17+ runtime is available. If not, offers the managed download with progress. */
+function JavaCard({ launcher }: { launcher: Launcher }) {
+  const t = useT();
+  const locale = useLocale();
+  const { java, download, busy, running } = launcher;
+  const found = java?.find((p) => p.major !== null && p.major >= 17) ?? null;
+  const installing = download?.key === 'java-17';
+  const otherDownload = download !== null && !installing;
+
+  return (
+    <div className="card">
+      <h2>{t('java.title')}</h2>
+      {java === null && <p className="muted">{t('java.checking')}</p>}
+      {java !== null && found && (
+        <p>
+          {fill(t('java.found'), { version: found.major ?? 0 })}{' '}
+          <span className="muted small mono">{found.path}</span>
+        </p>
+      )}
+      {java !== null && !found && (
+        <>
+          <p>{t('java.missing')}</p>
+          <p className="muted small">{t('java.source')}</p>
+          {installing && download ? (
+            <div className="progress-wrap">
+              <progress value={download.received} max={download.total ?? undefined} />
+              <span className="muted small">
+                {formatMB(download.received)}
+                {download.total ? ` / ${formatMB(download.total)}` : ''} · {formatSpeed(download.speed)}
+              </span>
+              <button type="button" onClick={() => void launcher.cancelDownload()}>
+                {t('home.cancel')}
+              </button>
+            </div>
+          ) : (
+            <button type="button" disabled={busy || otherDownload || running !== null} onClick={() => void launcher.installJava()}>
+              {t('java.install')}
+            </button>
+          )}
+        </>
+      )}
+      <div className="row">
+        <button type="button" onClick={() => void launcher.refreshJava()} disabled={installing}>
+          {t('java.recheck')}
+        </button>
+      </div>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { api, toCmdError, type CmdError, type DownloadEvent, type InstalledVersion, type Profile, type ReleaseEntry, type Store } from './api';
+import { api, toCmdError, type CmdError, type DownloadEvent, type InstalledVersion, type JavaProbe, type Profile, type ReleaseEntry, type Store } from './api';
 
 export interface DownloadState {
   key: string;
@@ -29,6 +29,7 @@ export function useLauncher() {
   const [latestNote, setLatestNote] = useState<CmdError | null>(null);
   const [latestFromCache, setLatestFromCache] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [java, setJava] = useState<JavaProbe[] | null>(null);
   const lastSample = useRef<{ t: number; received: number } | null>(null);
 
   const reload = useCallback(async () => {
@@ -60,6 +61,18 @@ export function useLauncher() {
   useEffect(() => {
     void checkLatest(false);
   }, [checkLatest]);
+
+  const refreshJava = useCallback(async () => {
+    try {
+      setJava(await api.detectJava());
+    } catch {
+      setJava([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshJava();
+  }, [refreshJava]);
 
   // Download progress comes from backend events. Speed is derived from the time between events.
   useEffect(() => {
@@ -131,6 +144,19 @@ export function useLauncher() {
     });
 
   const cancelDownload = () => run(() => api.cancelDownload());
+
+  /** Downloads the managed Java 17 runtime (progress uses the shared download event). */
+  const installJava = () =>
+    run(async () => {
+      setDownload({ key: 'java-17', received: 0, total: null, speed: 0 });
+      lastSample.current = null;
+      try {
+        await api.installJava();
+      } finally {
+        setDownload(null);
+        await refreshJava();
+      }
+    });
 
   /**
    * Makes the active profile use the latest stable release: downloads it if needed, points the
@@ -209,6 +235,9 @@ export function useLauncher() {
     checking,
     checkLatest,
     updateToLatest,
+    java,
+    refreshJava,
+    installJava,
     clearError,
     install,
     cancelDownload,

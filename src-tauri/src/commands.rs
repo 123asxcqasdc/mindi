@@ -3,7 +3,8 @@
 use crate::app_info::{self, AppInfo};
 use crate::download::{download_verified, DownloadSpec};
 use crate::error::{invalid, io_error, CmdError};
-use crate::java::{self, JavaProbe};
+use crate::java::{self, Candidate, JavaProbe};
+use crate::runtime;
 use crate::launch::{self, LaunchStarted};
 use crate::paths::{profile_data_dir, profile_work_dir, roots, valid_profile_id, valid_version_key, version_dir, Roots};
 use crate::profiles::{self, Profile, Store, DEFAULT_MEMORY_MB};
@@ -77,9 +78,14 @@ pub fn get_paths(app: AppHandle) -> Result<AppPaths, CmdError> {
 }
 
 #[tauri::command]
-pub async fn detect_java() -> Result<Vec<JavaProbe>, CmdError> {
-    tauri::async_runtime::spawn_blocking(|| {
-        let candidates = java::candidates(std::env::var_os("JAVA_HOME"), std::env::var_os("PATH"));
+pub async fn detect_java(app: AppHandle) -> Result<Vec<JavaProbe>, CmdError> {
+    let managed = runtime::managed_java(&roots(&app)?.data);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut candidates: Vec<Candidate> = Vec::new();
+        if let Some(path) = managed.filter(|p| p.is_file()) {
+            candidates.push(Candidate { path, source: "MANAGED" });
+        }
+        candidates.extend(java::candidates(std::env::var_os("JAVA_HOME"), std::env::var_os("PATH")));
         java::detect(&candidates)
     })
     .await
@@ -216,6 +222,65 @@ async fn install_inner(
     let meta = versions::meta_from_release(&entry, sha, now_secs());
     versions::write_meta(&dest_dir, &meta)?;
     Ok(meta)
+}
+
+/// Downloads the managed Java 17 runtime. Uses the same download slot and progress event as game downloads.
+#[tauri::command]
+pub async fn install_java(app: AppHandle, state: State<'_, AppState>) -> Result<JavaProbe, CmdError> {
+    let r = roots(&app)?;
+    if !lock(&state.running)?.is_empty() {
+        return Err(CmdError::new("profile-busy", "stop the game before installing Java"));
+    }
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut slot = lock(&state.download)?;
+        if slot.is_some() {
+            return Err(CmdError::new("download-busy", "another download is already running"));
+        }
+        *slot = Some(cancel.clone());
+    }
+    let key = format!("java-{}", runtime::MAJOR);
+    let result = install_java_inner(&app, &r.data, &key, &cancel).await;
+    if let Ok(mut slot) = state.download.lock() {
+        *slot = None;
+    }
+    let (phase, error) = match &result {
+        Ok(_) => ("done", None),
+        Err(e) if e.code == "cancelled" => ("cancelled", None),
+        Err(e) => ("failed", Some(e.clone())),
+    };
+    let _ = app.emit(
+        "download-progress",
+        DownloadEvent { key, phase, received: 0, total: None, error },
+    );
+    result
+}
+
+async fn install_java_inner(
+    app: &AppHandle,
+    data: &Path,
+    key: &str,
+    cancel: &AtomicBool,
+) -> Result<JavaProbe, CmdError> {
+    let client = http_client()?;
+    let emitter = app.clone();
+    let k = key.to_string();
+    let progress = move |received: u64, total: Option<u64>| {
+        let _ = emitter.emit(
+            "download-progress",
+            DownloadEvent { key: k.clone(), phase: "downloading", received, total, error: None },
+        );
+    };
+    let archive = runtime::download_archive(&client, data, cancel, &progress).await?;
+    let data_owned = data.to_path_buf();
+    let java = tauri::async_runtime::spawn_blocking(move || runtime::finish_install(&data_owned, &archive))
+        .await
+        .map_err(|e| CmdError::new("internal", e.to_string()))??;
+    let probe = java::probe(&Candidate { path: java, source: "MANAGED" });
+    match probe.major {
+        Some(m) if m >= runtime::MAJOR => Ok(probe),
+        _ => Err(CmdError::new("runtime-invalid", "the installed Java did not pass the version check")),
+    }
 }
 
 #[tauri::command]
@@ -385,7 +450,8 @@ pub async fn launch_profile(
     }
     let java_profile = profile.clone();
     let java_key = key.clone();
-    let java_path = tauri::async_runtime::spawn_blocking(move || launch::resolve_java(&java_profile, &java_key))
+    let managed = runtime::managed_java(&r.data);
+    let java_path = tauri::async_runtime::spawn_blocking(move || launch::resolve_java(&java_profile, &java_key, managed))
         .await
         .map_err(|e| CmdError::new("internal", e.to_string()))??;
 

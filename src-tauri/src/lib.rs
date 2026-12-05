@@ -10,6 +10,7 @@ pub mod launch;
 pub mod paths;
 pub mod profiles;
 pub mod releases;
+pub mod runtime;
 pub mod state;
 pub mod versions;
 
@@ -21,6 +22,7 @@ pub fn run() {
             commands::get_app_info,
             commands::get_paths,
             commands::detect_java,
+            commands::install_java,
             commands::list_releases,
             commands::list_installed,
             commands::install_version,

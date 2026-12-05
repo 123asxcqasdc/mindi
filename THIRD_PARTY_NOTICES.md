@@ -21,3 +21,10 @@ Mindustry is developed by Anuken and contributors and is distributed under its o
 ## Borrowed ideas
 
 No code, text, images or logos from other launchers have been copied. Interface layout ideas are general conventions (news area, install selector, large action button).
+
+## Eclipse Temurin 17 JRE (optional download, not bundled)
+
+- What: OpenJDK 17 runtime (JRE, HotSpot, x86_64) built by Eclipse Adoptium.
+- Where: downloaded at the user's request from `github.com/adoptium/temurin17-binaries` releases. It is not included in MiNdi packages.
+- Checked: SHA-256 digest from GitHub release metadata (built-in fallback values in `src-tauri/src/runtime.rs`).
+- License: GNU General Public License v2 with the Classpath Exception (see the upstream `LICENSE` in the archive). MiNdi itself stays GPL-3.0-only.

@@ -8,6 +8,17 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+/// On Windows a console program started from a GUI process opens its own console window.
+/// CREATE_NO_WINDOW prevents that. It is a no-op on other systems.
+pub fn no_window(cmd: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd
+}
+
 const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_OUTPUT_BYTES: u64 = 64 * 1024;
 
@@ -88,8 +99,7 @@ fn fail(candidate: &Candidate, msg: String) -> JavaProbe {
 
 /// Runs `<candidate> -version` with a timeout and parses the version. Never uses a shell.
 pub fn probe(candidate: &Candidate) -> JavaProbe {
-    let mut child = match Command::new(&candidate.path)
-        .arg("-version")
+    let mut child = match no_window(Command::new(&candidate.path).arg("-version"))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

@@ -68,7 +68,7 @@ pub fn display_command(program: &Path, args: &[OsString]) -> String {
 }
 
 /// Picks a Java for this profile: the chosen executable, or the first detected one that meets the requirement.
-pub fn resolve_java(profile: &Profile, version_key: &str) -> Result<PathBuf, CmdError> {
+pub fn resolve_java(profile: &Profile, version_key: &str, managed: Option<PathBuf>) -> Result<PathBuf, CmdError> {
     let required = required_java(version_key);
     let candidates: Vec<Candidate> = match &profile.java_path {
         Some(p) => {
@@ -78,10 +78,19 @@ pub fn resolve_java(profile: &Profile, version_key: &str) -> Result<PathBuf, Cmd
             }
             vec![Candidate { path, source: "PROFILE" }]
         }
-        None => java::candidates(std::env::var_os("JAVA_HOME"), std::env::var_os("PATH"))
-            .into_iter()
-            .filter(|c| c.path.is_file())
-            .collect(),
+        None => {
+            // The Java installed by MiNdi comes first, then whatever the system provides.
+            let mut list: Vec<Candidate> = Vec::new();
+            if let Some(path) = managed.filter(|p| p.is_file()) {
+                list.push(Candidate { path, source: "MANAGED" });
+            }
+            list.extend(
+                java::candidates(std::env::var_os("JAVA_HOME"), std::env::var_os("PATH"))
+                    .into_iter()
+                    .filter(|c| c.path.is_file()),
+            );
+            list
+        }
     };
     if candidates.is_empty() {
         return Err(CmdError::new("java-missing", "Java was not found"));
@@ -157,8 +166,7 @@ pub fn start(
         map.insert(profile.id.clone(), 0);
     }
     let args = build_args(profile, data_dir, jar);
-    let spawned = Command::new(java)
-        .args(&args)
+    let spawned = java::no_window(Command::new(java).args(&args))
         .current_dir(work_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
