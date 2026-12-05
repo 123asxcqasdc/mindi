@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { LanguagePref, Theme } from '../../core';
-import { api, errorText, type AppInfo, type AppPaths, type JavaProbe } from '../lib/api';
+import { api, toCmdError, type AppInfo, type AppPaths, type JavaProbe } from '../lib/api';
 import { buildDiagnosticsText } from '../lib/diagnostics';
 import { useT } from '../i18n-context';
 
@@ -26,7 +26,7 @@ export function SettingsScreen({ theme, language, onTheme, onLanguage }: Props) 
         setInfo(i);
         setPaths(p);
       })
-      .catch((e) => setError(errorText(e)));
+      .catch((e) => setError(toCmdError(e).message));
   }, []);
 
   const searchJava = async () => {
@@ -35,7 +35,7 @@ export function SettingsScreen({ theme, language, onTheme, onLanguage }: Props) 
     try {
       setJava(await api.detectJava());
     } catch (e) {
-      setError(errorText(e));
+      setError(toCmdError(e).message);
     } finally {
       setJavaBusy(false);
     }
