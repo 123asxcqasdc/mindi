@@ -1,8 +1,21 @@
 # Releasing
 
-**Status: not implemented yet.** The release workflow is not in the repository. This document describes the intended process so it can be reviewed.
+## What exists now
 
-## Intended flow
+`.github/workflows/release.yml` makes a **pre-release containing only a source archive and `SHA256SUMS`**. It does not produce installers, updater artifacts or a `latest.json` manifest; those belong to the future Tauri build.
+
+How to trigger it:
+
+1. Set the version in `release/VERSION` and `package.json` (they must match).
+2. Push to any branch. The workflow runs on pushes that change `release/VERSION`.
+3. `verify` checks: the version format, match with `package.json`, that the tag does not exist yet, then `npm run check`.
+4. `publish` creates a draft release at the pushed commit, uploads the assets, downloads them again and runs `sha256sum -c`, and only then marks the release as published pre-release.
+
+Manual runs (`workflow_dispatch`) appear in the Actions UI only after the workflow file is on the default branch.
+
+Verification of the v0.1.0 run: the workflow succeeded and the release at `v0.1.0` is a published pre-release with the two assets above. The step's log text could not be read from the sandbox, so the successful outcome is inferred from the job status and the `set -e` ordering, not from the log lines.
+
+## Target flow for the real launcher (not yet implemented)
 
 1. Bump the version in `package.json` and the Tauri/Rust version files (they must match; a check job will fail otherwise).
 2. Tag `vX.Y.Z` and push. The release workflow runs only for tags.
