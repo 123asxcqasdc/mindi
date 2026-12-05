@@ -1,0 +1,11 @@
+{
+  "tag_name": "28069",
+  "published_at": "2026-11-18T20:29:29Z",
+  "prerelease": false,
+  "draft": false,
+  "assets": [
+    { "name": "Mindustry-BE-Android-28069.apk", "size": 69853783, "browser_download_url": "https://github.com/Anuken/MindustryBuilds/releases/download/28069/Mindustry-BE-Android-28069.apk" },
+    { "name": "Mindustry-BE-Desktop-28069.jar", "size": 88015195, "browser_download_url": "https://github.com/Anuken/MindustryBuilds/releases/download/28069/Mindustry-BE-Desktop-28069.jar" },
+    { "name": "Mindustry-BE-Server-28069.jar", "size": 19472368, "browser_download_url": "https://github.com/Anuken/MindustryBuilds/releases/download/28069/Mindustry-BE-Server-28069.jar" }
+  ]
+}

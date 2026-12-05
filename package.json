@@ -1,0 +1,21 @@
+{
+  "name": "core-launcher",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Core Launcher: open-source desktop launcher for Mindustry (core logic and tests).",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
