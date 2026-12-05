@@ -2,7 +2,7 @@
 
 Two separate mechanisms exist. Do not mix them:
 
-1. **Launcher self-update** — replaces Core Launcher itself.
+1. **Launcher self-update** — replaces MiNdi itself.
 2. **Game update** — downloads a Mindustry release into a profile. This is an ordinary install action, not an updater.
 
 ## Launcher self-update by install format
@@ -41,4 +41,4 @@ The static `latest.json` must follow the Tauri static format (`version`, `platfo
 
 - AppImage: keep the previous `.AppImage` (the updater replaces the file in place; keep a copy if you need it). To recover, download the previous release asset and run `chmod +x`.
 - MSI: uninstall via Settings → Apps and install the previous MSI. Saves live in the profile data directory and are not removed by uninstall.
-- DEB: `sudo apt install ./core-launcher_<previous>_amd64.deb` (downgrade) after removing the current package if needed.
+- DEB: `sudo apt install ./mindi_<previous>_amd64.deb` (downgrade) after removing the current package if needed.

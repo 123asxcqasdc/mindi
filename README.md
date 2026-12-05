@@ -1,13 +1,12 @@
-# Core Launcher (working name)
+# MiNdi
 
-An independent, open-source desktop launcher for [Mindustry](https://github.com/Anuken/Mindustry).
+An independent, open-source desktop launcher for [Mindustry](https://github.com/Anuken/Mindustry). The name is MiNdi; "Core Launcher" was an earlier working title.
 It is not affiliated with the Mindustry project and does not reuse the names, logos or designs of other launchers.
 
-> **Status: early development.** This repository currently contains the tested
-> core logic (release parsing, profile/config model, safe archive paths, Java
-> checks, launch-plan builder, state machines, update policy, redaction and
-> i18n). The Tauri desktop shell, React UI and release pipeline are **not yet
-> implemented**. See [Status](#status) below.
+> **Status: early development.** The repository has the tested core logic
+> (`src/core`), a Tauri 2 desktop shell with a React UI (`src/ui`, `src-tauri`),
+> and CI that compiles the shell and builds an unsigned `.deb`. Most features
+> behind the UI are not implemented yet. See [Status](#status) below.
 
 ## Goals
 
@@ -31,11 +30,12 @@ Target platforms: Debian 13 x86_64 (KDE Plasma 6 / Wayland) and Windows 10/11 x6
 
 ## Quick start (development)
 
-Requires Node.js 20+ (CI uses 22).
+Requires Node.js 22 and, for the desktop app, Rust stable plus the Linux WebKitGTK packages in docs/development.md.
 
 ```bash
 npm ci
-npm run check      # typecheck + unit tests
+npm run check      # typecheck + web tests + web build
+npm run dev        # desktop app in development mode (needs Rust)
 ```
 
 See [docs/development.md](docs/development.md) and [docs/testing.md](docs/testing.md).
@@ -52,9 +52,13 @@ See [docs/development.md](docs/development.md) and [docs/testing.md](docs/testin
 | Launch plan (argv array, `-Dmindustry.data.dir`) | Implemented, unit-tested. **Not yet verified by running the game.** |
 | Download/launch state machines, profile locks | Implemented, unit-tested. Not connected to real I/O. |
 | Launcher update policy and redaction | Implemented, unit-tested |
-| Tauri 2 shell, Rust backend (fs, processes, HTTP, zip) | **Not started** — needs a Rust toolchain and WebKitGTK; see docs/architecture.md |
-| React UI (home, versions, profiles, mods, backups, logs, settings) | **Not started** |
-| DEB / AppImage / MSI packaging, signed updater artifacts, release workflow | **Not started** |
+| Tauri 2 shell: window, native title bar, strict CSP, minimal capability | Implemented; compiled and unit-tested in CI (`desktop` job). Not yet run interactively. |
+| Backend commands: app info, data/config/cache paths, Java detection | Implemented; Java parsing and install-format rules are unit-tested in Rust. |
+| React UI: navigation, Home (honest empty state), Settings (theme, language, diagnostics, Java search), copy redacted diagnostics | Implemented. Other sections show a "coming soon" screen. Play is disabled until a game version is installed. |
+| Versions, profiles, downloads, launch, backups, mods, logs (Rust side) | **Not started** |
+| `.deb` build (unsigned, CI artifact only) | Implemented in CI (`bundle-linux`). Not yet installed or tested on Debian 13. |
+| AppImage, MSI, signed updater artifacts, `latest.json` | **Not started** |
+| Release workflow | Only a pre-release with the source archive (see docs/releasing.md) |
 
 ## Licence
 

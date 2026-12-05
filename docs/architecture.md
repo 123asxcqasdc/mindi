@@ -8,14 +8,23 @@
 
 ## Current state of the code
 
-Only the platform-neutral part exists:
-
 ```
 src/core/       pure TS logic (no Node, no Tauri) — the rules the backend must match
-tests/          unit tests and fixtures
+src/ui/         React UI: App shell, screens, lib/api.ts (typed invoke wrappers)
+src-tauri/src/  Rust backend: lib.rs (builder), commands.rs, app_info.rs, java.rs
+src-tauri/      tauri.conf.json, capabilities/default.json, icons/
+tests/          Vitest unit tests and fixtures
 ```
 
-The Rust backend (`src-tauri/`) is intentionally absent. The sandbox used for this iteration has no Rust toolchain, no Java runtime and no WebKitGTK, so nothing in the Tauri layer has been compiled. The TypeScript core is designed so that the Rust modules can mirror it one-to-one.
+What the shell does today:
+
+- `get_app_info` — name, version, OS, arch, install format (AppImage / Windows / dev / deb / unknown; rules in `app_info.rs`).
+- `get_paths` — Tauri app data, config and cache directories.
+- `detect_java` — runs `java -version` only for absolute candidates from `JAVA_HOME` and absolute `PATH` entries, with a 10 s timeout and output limit. No shell.
+
+Security posture: strict CSP (`default-src 'self'`, no remote scripts), `core:default` as the only capability, no `shell` or `fs` plugins, no remote URLs loaded in the window.
+
+Verification status: the Rust crate compiles and its tests pass in the `desktop` CI job (Ubuntu 24.04, Rust stable). A `.deb` builds in `bundle-linux`. No one has yet run the app window interactively on Linux or Windows. The `Cargo.lock` is produced by CI and uploaded as the `cargo-lock` artifact; it still needs to be committed.
 
 ## Backend module map (planned)
 
