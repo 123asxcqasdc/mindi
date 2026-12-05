@@ -11,8 +11,8 @@ It is not affiliated with the Mindustry project and does not reuse the names, lo
 ## Goals
 
 - Stable Mindustry releases from `Anuken/Mindustry` by default; Bleeding Edge from `Anuken/MindustryBuilds` as an explicit channel.
-- Isolated profiles: each profile has its own data directory (saves, maps, mods, settings).
-- Safe downloads (temporary file, verification, atomic move), safe archive handling, ZIP backups.
+- Isolated profiles: each profile has its own data directory (saves, maps, mods, settings). Mods are managed inside the game.
+- One action downloads the latest stable Mindustry release (GitHub `releases/latest`) and plays it. No version picker. Downloads use a temporary file, SHA-256 verification and an atomic move.
 - Launcher self-update where the install format supports it: see [docs/update-matrix.md](docs/update-matrix.md).
 - Works without an account. No telemetry. Downloads only from GitHub release hosts.
 
@@ -55,7 +55,8 @@ See [docs/development.md](docs/development.md) and [docs/testing.md](docs/testin
 | Tauri 2 shell: window, native title bar, strict CSP, minimal capability | Implemented; compiled and unit-tested in CI (`desktop` job). Not yet run interactively. |
 | Backend commands: app info, data/config/cache paths, Java detection | Implemented; Java parsing and install-format rules are unit-tested in Rust. |
 | React UI: navigation, Home (honest empty state), Settings (theme, language, diagnostics, Java search), copy redacted diagnostics | Implemented. Other sections show a "coming soon" screen. Play is disabled until a game version is installed. |
-| Versions, profiles, downloads, launch, backups, mods, logs (Rust side) | **Not started** |
+| Latest-release download, profiles, launch, logs | **Implemented, not verified in GUI** |
+| Backups, local mods import | **Removed from scope** (mods are managed in the game) |
 | `.deb` build (unsigned, CI artifact only) | Implemented in CI (`bundle-linux`). Not yet installed or tested on Debian 13. |
 | AppImage, MSI, signed updater artifacts, `latest.json` | **Not started** |
 | Release workflow | Only a pre-release with the source archive (see docs/releasing.md) |

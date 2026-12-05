@@ -6,20 +6,15 @@ import { describeError } from './lib/errors';
 import { formatMB, formatSpeed, fill } from './lib/format';
 import { useLauncher, type Launcher } from './lib/useLauncher';
 import { HomeScreen } from './screens/HomeScreen';
-import { VersionsScreen } from './screens/VersionsScreen';
 import { ProfilesScreen } from './screens/ProfilesScreen';
 import { LogsScreen } from './screens/LogsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
-import { PlaceholderScreen } from './screens/PlaceholderScreen';
 
-type Section = 'home' | 'versions' | 'profiles' | 'mods' | 'backups' | 'logs' | 'settings';
+type Section = 'home' | 'profiles' | 'logs' | 'settings';
 
 const NAV: Array<{ id: Section; key: MessageKey }> = [
   { id: 'home', key: 'nav.home' },
-  { id: 'versions', key: 'nav.versions' },
   { id: 'profiles', key: 'nav.profiles' },
-  { id: 'mods', key: 'nav.mods' },
-  { id: 'backups', key: 'nav.backups' },
   { id: 'logs', key: 'nav.logs' },
   { id: 'settings', key: 'nav.settings' },
 ];
@@ -117,63 +112,63 @@ function Shell({ section, onSection, prefs, onTheme, onLanguage, launcher }: She
       </header>
 
       <main className="content">
-        {section === 'home' && <HomeScreen launcher={launcher} onGoto={onSection} />}
-        {section === 'versions' && <VersionsScreen launcher={launcher} />}
+        {section === 'home' && <HomeScreen launcher={launcher} />}
         {section === 'profiles' && <ProfilesScreen launcher={launcher} />}
         {section === 'logs' && <LogsScreen />}
         {section === 'settings' && (
           <SettingsScreen theme={prefs.theme} language={prefs.language} onTheme={onTheme} onLanguage={onLanguage} />
         )}
-        {section === 'mods' && <PlaceholderScreen titleKey="nav.mods" />}
-        {section === 'backups' && <PlaceholderScreen titleKey="nav.backups" />}
       </main>
 
-      <PlayBar launcher={launcher} onGoto={onSection} locale={locale} />
+      <PlayBar launcher={launcher} locale={locale} />
     </div>
   );
 }
 
-function PlayBar({ launcher, onGoto, locale }: { launcher: Launcher; onGoto: (s: Section) => void; locale: Locale }) {
+/**
+ * Bottom bar: one main action for the active profile.
+ * - no installed game yet -> download the latest stable release and play it;
+ * - game installed -> Play; a newer stable release gets a separate "update" button.
+ */
+function PlayBar({ launcher, locale }: { launcher: Launcher; locale: Locale }) {
   const t = useT();
   const store = launcher.store;
   const profile = store?.profiles.find((p) => p.id === store.activeProfileId) ?? store?.profiles[0] ?? null;
-  const version = profile?.versionKey ? launcher.installed.find((v) => v.key === profile.versionKey) ?? null : null;
+  const installedActive = profile?.versionKey ? launcher.installed.find((v) => v.key === profile.versionKey) ?? null : null;
+  const latest = launcher.latest;
   const dl = launcher.download;
   const isRunning = launcher.running !== null && profile !== null && launcher.running.profileId === profile.id;
   const otherRunning = launcher.running !== null && !isRunning;
+  const updateAvailable = !!latest && !!profile && profile.versionKey !== latest.key && !!latest.sha256;
 
-  let action: { label: string; disabled: boolean; onClick: () => void; title?: string };
-  if (dl && profile && dl.key === profile.versionKey) {
-    action = { label: t('status.downloading'), disabled: true, onClick: () => undefined };
+  let primary: { label: string; disabled: boolean; onClick: () => void };
+  if (!profile) {
+    primary = { label: t('button.play'), disabled: true, onClick: () => undefined };
+  } else if (dl) {
+    primary = { label: t('status.downloading'), disabled: true, onClick: () => undefined };
   } else if (isRunning) {
-    action = { label: t('status.running'), disabled: true, onClick: () => undefined };
-  } else if (!profile) {
-    action = { label: t('button.play'), disabled: true, onClick: () => undefined };
-  } else if (!profile.versionKey) {
-    action = { label: t('home.choose-version'), disabled: false, onClick: () => onGoto('profiles'), title: t('home.play-unavailable') };
-  } else if (!version) {
-    action = {
-      label: fill(t('home.install-version'), { version: profile.versionKey }),
-      disabled: launcher.busy || otherRunning,
-      onClick: () => void launcher.install(profile.versionKey!),
-    };
-  } else {
-    action = {
+    primary = { label: t('status.running'), disabled: true, onClick: () => undefined };
+  } else if (installedActive) {
+    primary = {
       label: t('button.play'),
       disabled: launcher.busy || otherRunning,
       onClick: () => void launcher.launch(profile.id),
-      title: otherRunning ? t('status.running') : undefined,
+    };
+  } else {
+    primary = {
+      label: latest ? fill(t('home.download-play'), { version: latest.label }) : t('status.checking'),
+      disabled: !latest || !latest.sha256 || launcher.busy || otherRunning,
+      onClick: () => void launcher.updateToLatest(),
     };
   }
 
   return (
     <footer className="playbar">
       <div className="playbar-info">
-        <span className="muted">{t('home.profile')}:</span>{' '}
-        <strong>{profile?.name ?? '—'}</strong>
+        <span className="muted">{t('home.profile')}:</span> <strong>{profile?.name ?? '—'}</strong>
         <span className="sep" aria-hidden="true" />
         <span className="muted">{t('home.version')}:</span>{' '}
-        <strong>{version ? version.label : profile?.versionKey ?? '—'}</strong>
+        <strong>{installedActive ? installedActive.label : latest ? latest.label : '—'}</strong>
         {dl && (
           <>
             <span className="sep" aria-hidden="true" />
@@ -196,10 +191,16 @@ function PlayBar({ launcher, onGoto, locale }: { launcher: Launcher; onGoto: (s:
           </span>
         )}
       </div>
-      <button type="button" className="play" disabled={action.disabled} onClick={action.onClick} title={action.title}>
-        {action.label}
-      </button>
+      <div className="row">
+        {updateAvailable && !dl && !isRunning && installedActive && (
+          <button type="button" disabled={launcher.busy || otherRunning} onClick={() => void launcher.updateToLatest()}>
+            {fill(t('home.update-to'), { version: latest!.label })}
+          </button>
+        )}
+        <button type="button" className="play" disabled={primary.disabled} onClick={primary.onClick}>
+          {primary.label}
+        </button>
+      </div>
     </footer>
   );
 }
-

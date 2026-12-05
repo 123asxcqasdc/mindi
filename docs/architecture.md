@@ -36,8 +36,8 @@ Verification status: the Rust crate compiles and its tests pass in the `desktop`
 | `downloads` | temp file, progress, cancel, verification, atomic move | `tasks.ts` (download FSM) |
 | `java` | discovery, `java -version` parsing, requirement checks | `java.ts` |
 | `launch` | argv builder, child process, PID, exit handling | `launch.ts` |
-| `backups` | ZIP backups with manifest, retention, restore with safety copy | `paths.ts` (archive limits) |
-| `mods` | import ZIP/JAR, list, delete | `paths.ts` |
+| `backups` | removed from scope (not implemented) | — |
+| `mods` | removed from scope: mods are managed inside the game | — |
 | `logs` | stdout/stderr ring buffer, rotation, report export | `diagnostics.ts` |
 | `updates` | launcher update policy per install format | `updates.ts` |
 

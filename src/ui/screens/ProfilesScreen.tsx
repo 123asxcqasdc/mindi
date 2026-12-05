@@ -37,7 +37,7 @@ function fromDraft(base: Profile, d: Draft): { profile?: Profile; error?: string
         name,
         memoryMb: memory,
         extraJvmArgs: jvm,
-        versionKey: d.versionKey || null,
+        versionKey: base.versionKey,
         javaPath: java.length > 0 ? java : null,
       },
     };
@@ -75,6 +75,7 @@ export function ProfilesScreen({ launcher }: { launcher: Launcher }) {
   }
 
   const installed = launcher.installed;
+  const installedLabel = installed.find((v) => v.key === selected.versionKey)?.label ?? null;
   const memoryHigh = Number(draft.memoryMb) > 4096;
 
   const save = () => {
@@ -132,17 +133,10 @@ export function ProfilesScreen({ launcher }: { launcher: Launcher }) {
               <span>{t('profiles.name')}</span>
               <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={80} />
             </label>
-            <label className="stack">
-              <span>{t('profiles.version')}</span>
-              <select value={draft.versionKey} onChange={(e) => setDraft({ ...draft, versionKey: e.target.value })}>
-                <option value="">{t('profiles.version-none')}</option>
-                {installed.map((v) => (
-                  <option key={v.key} value={v.key}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <p className="small">
+              <span className="muted">{t('profiles.version')}:</span>{' '}
+              <strong>{installedLabel ?? t('profiles.version-none')}</strong>
+            </p>
             <label className="stack">
               <span>{t('profiles.memory')}</span>
               <input type="number" min={512} max={16384} step={128} value={draft.memoryMb} onChange={(e) => setDraft({ ...draft, memoryMb: e.target.value })} />

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { api, toCmdError, type CmdError, type DownloadEvent, type InstalledVersion, type Profile, type Store } from './api';
+import { api, toCmdError, type CmdError, type DownloadEvent, type InstalledVersion, type Profile, type ReleaseEntry, type Store } from './api';
 
 export interface DownloadState {
   key: string;
@@ -25,6 +25,10 @@ export function useLauncher() {
   const [running, setRunning] = useState<RunningState | null>(null);
   const [error, setError] = useState<CmdError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [latest, setLatest] = useState<ReleaseEntry | null>(null);
+  const [latestNote, setLatestNote] = useState<CmdError | null>(null);
+  const [latestFromCache, setLatestFromCache] = useState(false);
+  const [checking, setChecking] = useState(false);
   const lastSample = useRef<{ t: number; received: number } | null>(null);
 
   const reload = useCallback(async () => {
@@ -36,6 +40,26 @@ export function useLauncher() {
   useEffect(() => {
     reload().catch((e: unknown) => setError(toCmdError(e)));
   }, [reload]);
+
+  /** Loads the latest stable release (GitHub releases/latest). Cached for 15 minutes unless forced. */
+  const checkLatest = useCallback(async (force: boolean) => {
+    setChecking(true);
+    try {
+      const r = await api.listReleases('stable', force);
+      setLatest(r.items.find((i) => !i.prerelease) ?? null);
+      setLatestNote(r.error);
+      setLatestFromCache(r.fromCache);
+    } catch (e) {
+      setLatest(null);
+      setLatestNote(toCmdError(e));
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void checkLatest(false);
+  }, [checkLatest]);
 
   // Download progress comes from backend events. Speed is derived from the time between events.
   useEffect(() => {
@@ -108,6 +132,36 @@ export function useLauncher() {
 
   const cancelDownload = () => run(() => api.cancelDownload());
 
+  /**
+   * Makes the active profile use the latest stable release: downloads it if needed, points the
+   * profile at it and removes the previous version when no profile uses it any more.
+   */
+  const updateToLatest = () =>
+    run(async () => {
+      if (!latest || !store) throw new Error('no release');
+      const profile = store.profiles.find((p) => p.id === store.activeProfileId) ?? store.profiles[0];
+      if (!profile) throw new Error('no profile');
+      const oldKey = profile.versionKey;
+      if (!installed.some((v) => v.key === latest.key)) {
+        setDownload({ key: latest.key, received: 0, total: null, speed: 0 });
+        lastSample.current = null;
+        try {
+          await api.installVersion(latest.key);
+        } finally {
+          setDownload(null);
+        }
+      }
+      setStore(await api.updateProfile({ ...profile, versionKey: latest.key }));
+      if (oldKey && oldKey !== latest.key) {
+        try {
+          await api.deleteVersion(oldKey);
+        } catch {
+          /* still used by another profile: keep it */
+        }
+      }
+      await reload();
+    });
+
   const deleteVersion = (key: string) =>
     run(async () => {
       await api.deleteVersion(key);
@@ -149,6 +203,12 @@ export function useLauncher() {
     running,
     error,
     busy,
+    latest,
+    latestNote,
+    latestFromCache,
+    checking,
+    checkLatest,
+    updateToLatest,
     clearError,
     install,
     cancelDownload,
