@@ -69,15 +69,17 @@ jobs:
       - name: Create draft release with assets
         run: |
           set -euo pipefail
+          cat > release-notes.md <<NOTES
+          Pre-release: source archive of the core logic and tests.
+
+          This is **not** a playable launcher. No installers (DEB/AppImage/MSI) and no signed updater artifacts are included yet.
+
+          Verify: \`sha256sum -c SHA256SUMS\`
+          NOTES
           gh release create "$TAG" dist-release/* \
             --target "$GITHUB_SHA" \
             --title "Core Launcher $TAG (pre-release)" \
-            --notes-file <(printf '%s\n' \
-              "Pre-release: source archive of the core logic and tests." \
-              "" \
-              "This is **not** a playable launcher. No installers (DEB/AppImage/MSI) and no signed updater artifacts are included yet." \
-              "" \
-              "Verify: \`sha256sum -c SHA256SUMS\`") \
+            --notes-file release-notes.md \
             --draft
       - name: Verify uploaded assets, then publish
         run: |
