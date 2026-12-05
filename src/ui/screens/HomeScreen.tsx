@@ -14,12 +14,15 @@ export function HomeScreen({ launcher, onGoto }: { launcher: Launcher; onGoto: (
 
   useEffect(() => {
     api
-      .listReleases('stable')
+      .listReleases('stable', false)
       .then((r) => {
         setItems(r.items.slice(0, 5));
         setNote(r.error ? describeError(r.error, locale) : r.fromCache ? t('versions.cached') : null);
       })
-      .catch((e: unknown) => setNote(describeError(toCmdError(e), locale)));
+      .catch((e: unknown) => {
+        setItems([]);
+        setNote(describeError(toCmdError(e), locale));
+      });
   }, [locale, t]);
 
   const installedKeys = new Set(launcher.installed.map((v) => v.key));

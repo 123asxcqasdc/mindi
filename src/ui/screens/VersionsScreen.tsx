@@ -14,10 +14,10 @@ export function VersionsScreen({ launcher }: { launcher: Launcher }) {
   const [note, setNote] = useState<CmdError | null>(null);
   const [cached, setCached] = useState(false);
 
-  const load = useCallback(() => {
+  const load = useCallback((force: boolean) => {
     setLoading(true);
     api
-      .listReleases(channel)
+      .listReleases(channel, force)
       .then((r) => {
         setItems(r.items);
         setCached(r.fromCache);
@@ -28,7 +28,7 @@ export function VersionsScreen({ launcher }: { launcher: Launcher }) {
   }, [channel]);
 
   useEffect(() => {
-    load();
+    load(false);
   }, [load]);
 
   const installedKeys = new Set(launcher.installed.map((v) => v.key));
@@ -45,7 +45,7 @@ export function VersionsScreen({ launcher }: { launcher: Launcher }) {
         <button type="button" role="tab" aria-selected={channel === 'bleeding-edge'} className={channel === 'bleeding-edge' ? 'tab active' : 'tab'} onClick={() => setChannel('bleeding-edge')}>
           {t('versions.be')}
         </button>
-        <button type="button" onClick={load} disabled={loading}>
+        <button type="button" onClick={() => load(true)} disabled={loading}>
           {t('versions.refresh')}
         </button>
       </div>

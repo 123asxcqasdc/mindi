@@ -88,11 +88,30 @@ pub async fn detect_java() -> Result<Vec<JavaProbe>, CmdError> {
 
 // ---------- game versions ----------
 
+/// How long a saved release list is used without asking GitHub again. Unauthenticated GitHub API
+/// access is limited per IP, so repeated screen opens must not spend requests.
+const CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
+fn cache_is_fresh(path: &Path) -> bool {
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .map(|age| age < CACHE_TTL)
+        .unwrap_or(false)
+}
+
+/// Returns the release list. `force` is set only by the user's Refresh action.
 #[tauri::command]
-pub async fn list_releases(app: AppHandle, channel: String) -> Result<ReleaseList, CmdError> {
+pub async fn list_releases(app: AppHandle, channel: String, force: bool) -> Result<ReleaseList, CmdError> {
     let ch = Channel::parse(&channel).ok_or_else(|| invalid("unknown channel"))?;
     let r = roots(&app)?;
     let cache = cache_path(&r.cache, ch);
+    if !force && cache_is_fresh(&cache) {
+        if let Some(items) = read_cache(&cache) {
+            return Ok(ReleaseList { items, from_cache: true, error: None });
+        }
+    }
     match fetch_releases(ch).await {
         Ok(items) => {
             let _ = write_cache(&cache, &items);
@@ -157,12 +176,16 @@ async fn install_inner(
     cancel: &AtomicBool,
 ) -> Result<InstalledVersion, CmdError> {
     let cache = cache_path(&r.cache, channel);
-    let items = match fetch_releases(channel).await {
-        Ok(items) => {
-            let _ = write_cache(&cache, &items);
-            items
-        }
-        Err(e) => read_cache(&cache).ok_or(e)?,
+    let fresh = if cache_is_fresh(&cache) { read_cache(&cache) } else { None };
+    let items = match fresh {
+        Some(items) => items,
+        None => match fetch_releases(channel).await {
+            Ok(items) => {
+                let _ = write_cache(&cache, &items);
+                items
+            }
+            Err(e) => read_cache(&cache).ok_or(e)?,
+        },
     };
     let entry = items
         .into_iter()

@@ -95,7 +95,7 @@ export const api = {
   getPaths: () => invoke<AppPaths>('get_paths'),
   detectJava: () => invoke<JavaProbe[]>('detect_java'),
 
-  listReleases: (channel: Channel) => invoke<ReleaseList>('list_releases', { channel }),
+  listReleases: (channel: Channel, force = false) => invoke<ReleaseList>('list_releases', { channel, force }),
   listInstalled: () => invoke<InstalledVersion[]>('list_installed'),
   installVersion: (key: string) => invoke<InstalledVersion>('install_version', { key }),
   cancelDownload: () => invoke<void>('cancel_download'),
