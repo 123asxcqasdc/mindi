@@ -13,7 +13,7 @@ How to trigger it:
 
 Manual runs (`workflow_dispatch`) appear in the Actions UI only after the workflow file is on the default branch.
 
-Verification of the v0.1.0 run: the workflow succeeded and the release at `v0.1.0` is a published pre-release with the two assets above. The step's log text could not be read from the sandbox, so the successful outcome is inferred from the job status and the `set -e` ordering, not from the log lines.
+Verification of the v0.1.0 run: the workflow succeeded and the release at `v0.1.0` is a published pre-release with the two assets above. The v0.1.0 assets were named `core-launcher-0.1.0-source.tar.gz` and `SHA256SUMS` (the product was called Core Launcher at that time). The step's log text could not be read from the sandbox, so the successful outcome is inferred from the job status and the `set -e` ordering, not from the log lines.
 
 ## Target flow for the real launcher (not yet implemented)
 
