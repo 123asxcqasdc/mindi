@@ -1,0 +1,89 @@
+name: Release
+
+# Manual release only. Creates a GitHub pre-release from the selected branch.
+# Current scope: source archive of the core library + SHA256SUMS. No launcher
+# binaries exist yet, so no updater manifest or signatures are produced here.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without "v", must equal package.json version (e.g. 0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Check version matches package.json
+        id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid version: $INPUT_VERSION" >&2; exit 1
+          fi
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$PKG_VERSION" != "$INPUT_VERSION" ]; then
+            echo "package.json is $PKG_VERSION but input is $INPUT_VERSION" >&2; exit 1
+          fi
+          echo "tag=v$INPUT_VERSION" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm run check
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.verify.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build source archive and checksums
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release
+          NAME="core-launcher-${TAG#v}-source.tar.gz"
+          git archive --format=tar.gz --prefix="core-launcher-${TAG#v}/" -o "dist-release/$NAME" HEAD
+          (cd dist-release && sha256sum "$NAME" > SHA256SUMS)
+          cat dist-release/SHA256SUMS
+      - name: Create draft release with assets
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" dist-release/* \
+            --target "$GITHUB_SHA" \
+            --title "Core Launcher $TAG (pre-release)" \
+            --notes-file <(printf '%s\n' \
+              "Pre-release: source archive of the core logic and tests." \
+              "" \
+              "This is **not** a playable launcher. No installers (DEB/AppImage/MSI) and no signed updater artifacts are included yet." \
+              "" \
+              "Verify: \`sha256sum -c SHA256SUMS\`") \
+            --draft
+      - name: Verify uploaded assets, then publish
+        run: |
+          set -euo pipefail
+          mkdir -p verify && cd verify
+          gh release download "$TAG" --pattern SHA256SUMS --pattern '*-source.tar.gz'
+          sha256sum -c SHA256SUMS
+          cd ..
+          gh release edit "$TAG" --draft=false --prerelease
