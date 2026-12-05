@@ -36,7 +36,7 @@ cd src-tauri && cargo test    # Rust unit tests (run npm run build first)
 
 ## Identifiers
 
-- Product name: MiNdi. Bundle identifier: `io.github.123asxcqasdc.mindi` (chosen by the developer; change before the first public installer, because it determines the app data folder and the MSI upgrade identity).
+- Product name: MiNdi. Bundle identifier: `ul.uli.mindi.launch` (chosen by the developer; change before the first public installer, because it determines the app data folder and the MSI upgrade identity).
 
 ## Placeholders to replace
 
