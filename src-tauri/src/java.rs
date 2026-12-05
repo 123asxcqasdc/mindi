@@ -86,7 +86,8 @@ fn fail(candidate: &Candidate, msg: String) -> JavaProbe {
     }
 }
 
-fn probe(candidate: &Candidate) -> JavaProbe {
+/// Runs `<candidate> -version` with a timeout and parses the version. Never uses a shell.
+pub fn probe(candidate: &Candidate) -> JavaProbe {
     let mut child = match Command::new(&candidate.path)
         .arg("-version")
         .stdin(Stdio::null())
