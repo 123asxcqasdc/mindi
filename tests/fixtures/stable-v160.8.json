@@ -1,0 +1,12 @@
+{
+  "tag_name": "v160.8",
+  "published_at": "2026-11-18T20:23:09Z",
+  "prerelease": false,
+  "draft": false,
+  "assets": [
+    { "name": "assets.jar", "size": 35388104, "browser_download_url": "https://github.com/Anuken/Mindustry/releases/download/v160.8/assets.jar", "digest": "sha256:2728b63d309c27a405744c8b5440d90a65387a41e2c4339b630a239f79f6bd17" },
+    { "name": "dependencies.jar", "size": 15344152, "browser_download_url": "https://github.com/Anuken/Mindustry/releases/download/v160.8/dependencies.jar", "digest": "sha256:ae813ab6a4ab50f090dce8ec1a8bbc4c1dcea7e2de0451281267bcdc2cd92ddd" },
+    { "name": "Mindustry.jar", "size": 88583367, "browser_download_url": "https://github.com/Anuken/Mindustry/releases/download/v160.8/Mindustry.jar", "digest": "sha256:6dd6da921d5021a84823456e05b477ee8de8511990d40de850b37dd0905152f2" },
+    { "name": "server-release.jar", "size": 19353710, "browser_download_url": "https://github.com/Anuken/Mindustry/releases/download/v160.8/server-release.jar", "digest": "sha256:faeaf247a8b622de940181a96cb21cb20692d3c3da4e8ac3f79cb4af5059aa6c" }
+  ]
+}
